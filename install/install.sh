@@ -166,6 +166,39 @@ ensure_voice() {
   "$setup" </dev/tty || note "It didn't finish: run  $setup  to resume."
 }
 
+# The agent stack (HELIOS Chat, HELIOS Code, Agent Teams, Ask): goose (the agent loop, a pinned, checked
+# release in ~/.local/opt/goose/<version>) and, if Claude Code is signed in here, the adapter that lets goose
+# drive it (npm, in HELIOS's own folder). Nothing system-wide.
+GOOSE_VERSION=1.61.1
+GOOSE_SHA256=f578c76447adf07f561201f1984318accc8f907f53e8bc07c350fe31b9c4264b
+CLAUDE_ACP_VERSION=0.113.0
+ensure_agents() {
+  local gdir="$HOME/.local/opt/goose/$GOOSE_VERSION" ndir="$HOME/.local/share/helios-agent-goose/npm"   # where the adapter looks
+  if [ -x "$gdir/goose" ] || command -v goose >/dev/null 2>&1; then
+    note "goose is here (HELIOS Chat, Code and Agent Teams run on it)."
+  else
+    local ok=1
+    if has_tty; then menu "Get goose, the agent loop HELIOS Chat, Code and Agent Teams run on (about 70 MB)?" "Get it" "Later"; ok=$CHOICE; else ok=0; fi
+    if [ "$ok" = 0 ]; then
+      curl -fsSL -o "$tmp/goose.tar.gz" "https://github.com/aaif-goose/goose/releases/download/v$GOOSE_VERSION/goose-x86_64-unknown-linux-gnu.tar.gz" \
+        && [ "$(sha256sum "$tmp/goose.tar.gz" | cut -d' ' -f1)" = "$GOOSE_SHA256" ] \
+        && mkdir -p "$tmp/goose" && tar -xzf "$tmp/goose.tar.gz" -C "$tmp/goose" && [ -x "$tmp/goose/goose" ] \
+        && mkdir -p "$gdir" && mv "$tmp/goose/goose" "$gdir/goose" \
+        && note "goose $GOOSE_VERSION: $gdir" \
+        || note "${Y}goose didn't download (or didn't match its checksum): run the installer again later.${R}"
+    else note "Later: run the installer again to get goose."; fi
+  fi
+  # Claude through goose: only where Claude Code is signed in (its own login; HELIOS never holds it)
+  if command -v claude >/dev/null 2>&1; then
+    if [ -x "$ndir/node_modules/.bin/claude-agent-acp" ]; then note "Claude for HELIOS Chat and Code is here."
+    elif command -v npm >/dev/null 2>&1; then
+      mkdir -p "$ndir" && (cd "$ndir" && npm install --no-audit --no-fund --silent "@agentclientprotocol/claude-agent-acp@$CLAUDE_ACP_VERSION" >/dev/null 2>&1) \
+        && note "Claude for HELIOS Chat and Code (through your Claude Code login)." \
+        || note "${Y}Claude for HELIOS Chat and Code didn't install (npm): the local model still works.${R}"
+    else note "Claude for HELIOS Chat and Code needs npm (nodejs and npm): the local model works without it."; fi
+  fi
+}
+
 # Priority: HELIOS (its hub and helios-ui, which draws the radial and the launcher) should come
 # before your other work when the machine is busy. Process-priority managers match by name and
 # can file an unknown process under a background class, where the radial ends up starved; this
@@ -383,6 +416,9 @@ do_install() {
 
   say "Voice"
   ensure_voice
+
+  say "Agents"
+  ensure_agents
 
   if systemd_ok; then
     say "Starting the hub"
