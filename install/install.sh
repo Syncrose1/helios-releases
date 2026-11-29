@@ -99,6 +99,8 @@ xdg-open xdg-utils opening files and links
 chromium chromium HELIOS's browser
 pw-cat pipewire playing sound (the voice)
 uv uv the voice engine's Python
+mpv mpv Video's player (POLARIS's Video, from the catalogue)
+yt-dlp yt-dlp Video playing web addresses (YouTube and the rest)
 "
 
 # Anything missing is listed with what it's for; with your go-ahead (and your sudo password), the
